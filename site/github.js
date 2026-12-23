@@ -2,6 +2,7 @@ import { IN_PROGRESS_LABEL } from './queue.js';
 
 const PAGE_SIZE = 100;
 const LABEL_COLOR = 'F2A918';
+const REJECTED_STATUSES = new Set([401, 403, 404]);
 
 export class GitHubError extends Error {
   constructor(action, status) {
@@ -9,6 +10,8 @@ export class GitHubError extends Error {
     this.status = status;
   }
 }
+
+export const isRejected = (error) => REJECTED_STATUSES.has(error.status);
 
 export function createGitHub({ apiUrl, repo, token }) {
   async function send(path, method = 'GET', body = undefined) {
@@ -40,6 +43,10 @@ export function createGitHub({ apiUrl, repo, token }) {
 
     async readIssue(number) {
       return read(`Reading issue ${number}`, await send(`/issues/${number}`));
+    },
+
+    async addIssue(issue) {
+      return read('Adding the request', await send('/issues', 'POST', issue));
     },
 
     async checkAccess() {

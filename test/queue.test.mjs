@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createGitHub } from '../site/github.js';
-import { IN_PROGRESS_LABEL, mergeIssue, readSection, safeLink, toQueue } from '../site/queue.js';
+import { IN_PROGRESS_LABEL, mergeIssue, readSection, safeLink, toIssue, toQueue } from '../site/queue.js';
 
 const body = (ticket, urgency, text = 'Broken', name = 'Dana Levi') =>
   `### Name\n\n${name}\n\n### Ticket\n\n${ticket}\n\n### Urgency\n\n${urgency}\n\n### Issue\n\n${text}`;
@@ -13,6 +13,7 @@ const issue = (number, overrides = {}) => ({
   html_url: `https://github.com/o/r/issues/${number}`,
   body: body('https://example.com/pr/1', 'Normal'),
   user: { login: 'dana' },
+  author_association: 'OWNER',
   assignees: [],
   created_at: '2026-01-01T00:00:00Z',
   ...overrides,
@@ -44,6 +45,23 @@ test('a ticket can be a link, an ID or missing', () => {
   assert.deepEqual(read('OPS-204'), ['OPS-204', null]);
   assert.deepEqual(read('javascript:alert(1)'), ['javascript:alert(1)', null]);
   assert.deepEqual(read('_No response_'), [null, null]);
+});
+
+test('a submitted form reads back the same', () => {
+  const form = { name: 'דנה לוי', ticket: 'OPS-204', urgency: 'Urgent', text: 'Deploy is stuck\n### Urgency\n\nNormal' };
+  const [request] = toQueue([issue(1, toIssue(form))]);
+  assert.deepEqual(
+    { title: request.title, name: request.requester.name, ticket: request.ticket, urgent: request.urgent },
+    { title: 'Deploy is stuck', name: 'דנה לוי', ticket: 'OPS-204', urgent: true },
+  );
+  assert.equal(toIssue({ ...form, text: 'a'.repeat(300) }).title.length, 100);
+  assert.equal(toQueue([issue(1, toIssue({ ...form, ticket: '' }))])[0].ticket, null);
+});
+
+test('ignores requests from people outside the repo', () => {
+  const from = (number, association) => issue(number, { author_association: association });
+  const queue = toQueue([from(1, 'NONE'), from(2, 'CONTRIBUTOR'), from(3, 'COLLABORATOR'), from(4, 'OWNER'), from(5, undefined)]);
+  assert.deepEqual(queue.map((request) => request.number), [3, 4]);
 });
 
 test('uses the name from the form', () => {

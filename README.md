@@ -4,7 +4,9 @@ A GitHub Pages site where the team asks DevOps for help. Every open issue in thi
 
 ## Asking for help
 
-Open the site, fill in your name, the issue, the ticket if there is one, and the urgency. Then choose **Continue on GitHub**. Create the issue there. The site updates a minute or two later.
+Open the site, fill in the form and choose **Submit**. The first time, enter the team token too. The browser remembers it.
+
+Requests count only when they come from the repo owner or a collaborator, which includes everything sent with the team token. Issues opened by anyone else are ignored.
 
 ## Working the queue (DevOps)
 
@@ -14,14 +16,16 @@ Open the site, fill in your name, the issue, the ticket if there is one, and the
 
 Pulling adds the `in progress` label to the issue, and finishing closes it. Changes made directly on GitHub count too. If two people pull in the same second, they can get the same request.
 
-## The DevOps token
+## The tokens
 
-The repo owner creates one fine-grained token at **GitHub → Settings → Developer settings → Fine-grained tokens**:
+The repo owner creates two fine-grained tokens at **GitHub → Settings → Developer settings → Fine-grained tokens**: one for the team and one for DevOps. Both use the same settings:
 
 - **Repository access:** only this repo
 - **Permissions:** Issues, read and write
 
-GitHub checks the token, and it is never stored in the repo or the site. Anyone holding it can edit and close requests, and every change shows up under the owner's account. To cut off access, delete the token on GitHub and share a new one.
+GitHub has no permission for adding requests only, so the team token could also pull and finish requests. Two tokens let you cancel one without the other: delete it on GitHub and share a new one.
+
+GitHub checks the tokens, and they are never stored in the repo or the site. Every change shows up under the owner's account.
 
 ## Setup
 
@@ -36,4 +40,4 @@ npm test
 npm run preview
 ```
 
-The preview uses sample data. Its DevOps token is `demo`.
+The preview uses sample data. Its team and DevOps token is `demo`.

@@ -1,18 +1,6 @@
-const TOKEN_KEY = 'devops-queue:token';
-const CURRENT_KEY = 'devops-queue:current';
-const REJECTED_STATUSES = new Set([401, 403, 404]);
+import { currentNumber } from './storage.js';
 
 const byId = (id) => document.getElementById(id);
-
-export const isRejected = (error) => REJECTED_STATUSES.has(error.status);
-
-export const savedToken = () => localStorage.getItem(TOKEN_KEY);
-export const saveToken = (token) => localStorage.setItem(TOKEN_KEY, token);
-export const forgetToken = () => localStorage.removeItem(TOKEN_KEY);
-
-export const currentNumber = () => Number(localStorage.getItem(CURRENT_KEY)) || null;
-export const forgetCurrent = () => localStorage.removeItem(CURRENT_KEY);
-export const saveCurrent = (number) => localStorage.setItem(CURRENT_KEY, number);
 
 export function showMessage(text, isFailure = false) {
   byId('card-message').textContent = text;

@@ -1,22 +1,11 @@
-import {
-  currentNumber,
-  forgetCurrent,
-  forgetToken,
-  isRejected,
-  saveCurrent,
-  saveToken,
-  savedToken,
-  setBusy,
-  showCard,
-  showDesk,
-  showLocked,
-  showMessage,
-} from './desk.js';
-import { createGitHub } from './github.js';
-import { toQueue } from './queue.js';
-import { enableSignup } from './signup.js';
+import { setBusy, showCard, showDesk, showLocked, showMessage } from './desk.js';
+import { createGitHub, isRejected } from './github.js';
+import { inQueueOrder, toQueue, toRequest } from './queue.js';
+import { enableSignup, updateTokenField } from './signup.js';
+import { currentNumber, forgetCurrent, forgetToken, saveCurrent, saveToken, savedToken } from './storage.js';
 
 const REFRESH_MS = 30_000;
+const PUBLISH_GRACE_MS = 20_000;
 const UNITS = [['day', 86_400], ['hour', 3_600], ['minute', 60]];
 const LOAD_FAILED = 'The queue could not be loaded. Trying again every 30 seconds.';
 const ACTION_FAILED = 'GitHub did not accept that. Try again.';
@@ -30,6 +19,7 @@ const doneTemplate = byId('done-button');
 let source = null;
 let github = null;
 let issues = [];
+let submitted = [];
 let revision = 0;
 let isActing = false;
 let shownRows = '';
@@ -51,7 +41,7 @@ function renderPerson({ name, login }) {
   const label = name || login;
   person.querySelector('.avatar').textContent = initials(label);
   person.querySelector('.login').textContent = label;
-  person.querySelector('.login').title = `GitHub: ${login}`;
+  person.querySelector('.login').title = label;
   return person;
 }
 
@@ -128,15 +118,33 @@ function renderLive() {
   showDesk(requests);
 }
 
+function isUnpublished(request) {
+  const isListed = source.requests.some(({ number }) => number === request.number);
+  return !isListed && new Date(source.updatedAt) - new Date(request.createdAt) < PUBLISH_GRACE_MS;
+}
+
 function renderPublished() {
-  render(source.requests, `Last change ${timeAgo(source.updatedAt)}.`);
+  submitted = submitted.filter(isUnpublished);
+  render(inQueueOrder([...source.requests, ...submitted]), `Last change ${timeAgo(source.updatedAt)}.`);
 }
 
 function lock(message = '', isFailure = false) {
   github = null;
   forgetToken();
+  updateTokenField();
   showLocked();
   showMessage(message, isFailure);
+  renderPublished();
+}
+
+function addSubmitted(issue) {
+  if (github) {
+    revision += 1;
+    issues = [...issues, issue];
+    renderLive();
+    return;
+  }
+  submitted.push(toRequest(issue));
   renderPublished();
 }
 
@@ -144,7 +152,7 @@ async function loadPublished() {
   const response = await fetch('queue.json', { cache: 'no-cache' });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   source = await response.json();
-  enableSignup(source.repoUrl);
+  enableSignup(source, addSubmitted);
   byId('done-link').href = `${source.repoUrl}/issues?q=is%3Aissue+is%3Aclosed`;
   byId('done-link').hidden = false;
   byId('open-card').disabled = false;
@@ -224,6 +232,7 @@ async function unlock(token) {
     github = candidate;
     revision += 1;
     saveToken(token);
+    updateTokenField();
     byId('unlock-form').reset();
   } catch (error) {
     console.error('Unlocking failed', error);

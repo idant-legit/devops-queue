@@ -238,7 +238,7 @@ button:disabled { background: var(--button-disabled); color: var(--button-disabl
 
 .desk a[href]:hover { text-decoration: underline; text-underline-offset: 2px; }
 
-#card-message:empty { display: none; }
+#card-message:empty, #form-status:empty { display: none; }
 
 .last-content { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 

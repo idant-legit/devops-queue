@@ -18,7 +18,8 @@ const sample = (number, title, name, ticket, urgency, minutes) => ({
   state: 'open',
   html_url: `${REPO_URL}/issues/${number}`,
   body: `### Name\n\n${name}\n\n### Ticket\n\n${ticket}\n\n### Urgency\n\n${urgency}\n\n### Issue\n\n${title}`,
-  user: { login: `sample-user-${number}` },
+  user: { login: 'sample-owner' },
+  author_association: 'OWNER',
   assignees: [],
   labels: [],
   created_at: minutesAgo(minutes),
@@ -31,6 +32,8 @@ let issues = [
   sample(14, 'Pipeline can’t read a secret after the runner image was upgraded', 'Sample Four', 'https://example.com/tickets/OPS-211', 'Normal', 5),
 ];
 
+let lastNumber = 14;
+
 async function readBody(request) {
   const chunks = [];
   for await (const chunk of request) chunks.push(chunk);
@@ -41,6 +44,12 @@ async function handleApi(request, path) {
   if (request.headers.authorization !== `Bearer ${TOKEN}`) return [401, { message: 'Bad credentials' }];
   const body = await readBody(request);
   if (path === '/labels') return [422, { errors: [{ code: 'already_exists' }] }];
+  if (path === '/issues' && request.method === 'POST') {
+    const number = (lastNumber += 1);
+    const issue = { ...sample(number, body.title, '', '', '', 0), body: body.body };
+    issues.push(issue);
+    return [201, issue];
+  }
   if (path === '/issues') return [200, issues];
   const [, number, action] = path.match(/^\/issues\/(\d+)(\/labels)?$/) ?? [];
   const issue = issues.find((candidate) => candidate.number === Number(number));
@@ -79,4 +88,4 @@ createServer(async (request, response) => {
   const [status, body, type] = await respond(request);
   response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' });
   response.end(body);
-}).listen(PORT, '127.0.0.1', () => console.log(`Preview with sample data: http://127.0.0.1:${PORT} (DevOps token: ${TOKEN})`));
+}).listen(PORT, '127.0.0.1', () => console.log(`Preview with sample data: http://127.0.0.1:${PORT} (team and DevOps token: ${TOKEN})`));
